@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=HP Remote
+Comment=Buka layar HP Android lewat Tailscale (scrcpy)
+Exec=hp-remote
+Icon=hp-remote
+Terminal=false
+Categories=Utility;Network;
+Keywords=android;scrcpy;adb;tailscale;remote;

@@ -1,0 +1,37 @@
+[package]
+name = "hp-remote"
+version = "0.1.0"
+edition = "2021"
+description = "Remote layar HP Android lewat Tailscale (GUI scrcpy + adb)"
+license = "MIT"
+repository = "https://github.com/sodikinnaa/hp-remote"
+readme = "README.md"
+keywords = ["scrcpy", "adb", "tailscale", "android", "remote"]
+categories = ["gui"]
+
+[dependencies]
+eframe = "0.29"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+
+[package.metadata.deb]
+maintainer = "sodikinnaa"
+section = "utils"
+priority = "optional"
+depends = "$auto"
+recommends = "adb | android-tools-adb, scrcpy"
+suggests = "tailscale"
+extended-description = """\
+HP Remote adalah GUI kecil untuk membuka dan mengontrol layar HP Android \
+dari jauh lewat jaringan Tailscale, memakai scrcpy dan adb. \
+Bisa membuka port ADB lewat USB, menyambung otomatis, dan reconnect \
+kalau koneksi putus."""
+assets = [
+    ["target/release/hp-remote", "usr/bin/", "755"],
+    ["assets/hp-remote.desktop", "usr/share/applications/", "644"],
+    ["assets/hp-remote.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["README.md", "usr/share/doc/hp-remote/README.md", "644"],
+]

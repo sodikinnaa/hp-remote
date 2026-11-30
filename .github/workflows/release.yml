@@ -1,0 +1,95 @@
+name: Release
+
+# Bikin rilis: git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SCRCPY_VERSION: "3.3.4"
+
+jobs:
+  linux-deb:
+    runs-on: ubuntu-22.04 # glibc lama biar .deb jalan di Ubuntu 22.04+ / Debian 12+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-deb
+        run: cargo install cargo-deb --locked
+
+      - name: Build .deb
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then VER="${GITHUB_REF_NAME#v}"; else VER="0.0.0~dev"; fi
+          cargo deb --locked --deb-version "$VER"
+          mkdir -p dist
+          cp target/debian/*.deb dist/
+          tar -C target/release -czf dist/hp-remote-linux-x86_64.tar.gz hp-remote
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package (bundle scrcpy + adb)
+        shell: pwsh
+        run: |
+          $v = $env:SCRCPY_VERSION
+          $url = "https://github.com/Genymobile/scrcpy/releases/download/v$v/scrcpy-win64-v$v.zip"
+          Invoke-WebRequest $url -OutFile scrcpy.zip
+          Expand-Archive scrcpy.zip -DestinationPath scrcpy-x
+          $out = "hp-remote-windows-x64"
+          New-Item -ItemType Directory $out | Out-Null
+          Copy-Item "scrcpy-x/scrcpy-win64-v$v/*" $out -Recurse
+          Copy-Item target/release/hp-remote.exe $out
+          Copy-Item README.md, LICENSE $out
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path $out -DestinationPath dist/hp-remote-windows-x64.zip
+          Copy-Item target/release/hp-remote.exe dist/hp-remote-windows-x64.exe
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  release:
+    needs: [linux-deb, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
