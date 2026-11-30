@@ -241,6 +241,82 @@ enum Msg {
     Status(String, Tone),
     Running(bool),
     Done,
+    Peers(Result<Vec<Peer>, String>),
+}
+
+// ---------------------------------------------------------------- tailscale peers
+
+#[derive(Clone)]
+struct Peer {
+    name: String,
+    os: String,
+    ip: String,
+    online: bool,
+}
+
+impl Peer {
+    fn is_android(&self) -> bool {
+        self.os.eq_ignore_ascii_case("android")
+    }
+}
+
+/// Ambil daftar perangkat dari `tailscale status --json`.
+/// Urutan: online dulu, Android dulu, lalu nama.
+fn scan_tailscale_peers() -> Result<Vec<Peer>, String> {
+    let (ok, out) = run_timeout("tailscale", &["status", "--json"], 10);
+    if !ok {
+        let msg = out.lines().next().unwrap_or("").trim().to_string();
+        return Err(if msg.is_empty() {
+            "tailscale status gagal".into()
+        } else {
+            msg
+        });
+    }
+    let json: serde_json::Value =
+        serde_json::from_str(&out).map_err(|e| format!("output tailscale tidak terbaca: {e}"))?;
+    let Some(peers) = json.get("Peer").and_then(|p| p.as_object()) else {
+        return Ok(Vec::new());
+    };
+
+    let mut list: Vec<Peer> = peers
+        .values()
+        .filter_map(|p| {
+            let ip = p
+                .get("TailscaleIPs")?
+                .as_array()?
+                .iter()
+                .filter_map(|v| v.as_str())
+                .find(|s| s.contains('.'))? // IPv4 saja
+                .to_string();
+            // DNSName "rmx2020-2.tailnet.ts.net." -> "rmx2020-2" (sama dengan `tailscale status`)
+            let name = p
+                .get("DNSName")
+                .and_then(|v| v.as_str())
+                .and_then(|d| d.split('.').next())
+                .filter(|s| !s.is_empty())
+                .or_else(|| p.get("HostName").and_then(|v| v.as_str()))
+                .unwrap_or("?")
+                .to_string();
+            Some(Peer {
+                name,
+                os: p
+                    .get("OS")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                ip,
+                online: p.get("Online").and_then(|v| v.as_bool()).unwrap_or(false),
+            })
+        })
+        .collect();
+
+    list.sort_by(|a, b| {
+        b.online
+            .cmp(&a.online)
+            .then(b.is_android().cmp(&a.is_android()))
+            .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(list)
 }
 
 #[derive(Clone, Copy)]
@@ -507,9 +583,102 @@ struct App {
     status: String,
     tone: Tone,
     logs: Vec<String>,
+    peers: Vec<Peer>,
+    peers_err: Option<String>,
+    scanning: bool,
+    scanned_once: bool,
+    show_all_os: bool,
 }
 
 impl App {
+    fn scan_peers(&mut self, ctx: &egui::Context) {
+        if self.scanning {
+            return;
+        }
+        self.scanning = true;
+        let tx = self.tx.clone();
+        let ctx = ctx.clone();
+        thread::spawn(move || {
+            let _ = tx.send(Msg::Peers(scan_tailscale_peers()));
+            ctx.request_repaint();
+        });
+    }
+
+    fn peer_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let current_ip = self.cfg.ip.trim().to_string();
+        let selected = self
+            .peers
+            .iter()
+            .find(|p| p.ip == current_ip)
+            .map(|p| format!("{} ({})", p.name, if p.online { "online" } else { "offline" }))
+            .unwrap_or_else(|| {
+                if self.scanning {
+                    "Memindai...".into()
+                } else {
+                    "Pilih perangkat...".into()
+                }
+            });
+
+        let visible: Vec<Peer> = self
+            .peers
+            .iter()
+            .filter(|p| self.show_all_os || p.is_android())
+            .cloned()
+            .collect();
+
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("peer")
+                .selected_text(selected)
+                .width(230.0)
+                .show_ui(ui, |ui| {
+                    if visible.is_empty() {
+                        ui.weak(if self.show_all_os {
+                            "Tidak ada perangkat."
+                        } else {
+                            "Tidak ada perangkat Android. Centang \"Semua\"."
+                        });
+                    }
+                    for p in &visible {
+                        let dot = if p.online {
+                            egui::RichText::new("●").color(egui::Color32::from_rgb(60, 170, 90))
+                        } else {
+                            egui::RichText::new("●").color(egui::Color32::GRAY)
+                        };
+                        ui.horizontal(|ui| {
+                            ui.label(dot);
+                            let text = format!("{}  ·  {}  ·  {}", p.name, p.os, p.ip);
+                            if ui.selectable_label(p.ip == current_ip, text).clicked() {
+                                self.cfg.ip = p.ip.clone();
+                            }
+                        });
+                    }
+                });
+            let refresh = ui
+                .add_enabled(!self.scanning, egui::Button::new("Scan"))
+                .on_hover_text("Pindai ulang perangkat di Tailscale");
+            if refresh.clicked() {
+                self.scan_peers(ctx);
+            }
+            if self.scanning {
+                ui.spinner();
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.show_all_os, "Semua OS");
+            if let Some(e) = &self.peers_err {
+                ui.colored_label(egui::Color32::from_rgb(220, 80, 70), e)
+                    .on_hover_text("Isi IP manual di bawah kalau Tailscale CLI tidak tersedia.");
+            } else if !self.peers.is_empty() {
+                let online = self
+                    .peers
+                    .iter()
+                    .filter(|p| p.online && (self.show_all_os || p.is_android()))
+                    .count();
+                ui.weak(format!("{online} online"));
+            }
+        });
+    }
+
     fn new() -> Self {
         let (tx, rx) = mpsc::channel();
         App {
@@ -523,6 +692,11 @@ impl App {
             status: "Siap.".into(),
             tone: Tone::Normal,
             logs: Vec::new(),
+            peers: Vec::new(),
+            peers_err: None,
+            scanning: false,
+            scanned_once: false,
+            show_all_os: false,
         }
     }
 
@@ -581,7 +755,36 @@ impl eframe::App for App {
                     self.busy = false;
                     self.running = false;
                 }
+                Msg::Peers(r) => {
+                    self.scanning = false;
+                    match r {
+                        Ok(list) => {
+                            self.logs.push(format!(
+                                "Tailscale: {} perangkat ({} online)",
+                                list.len(),
+                                list.iter().filter(|p| p.online).count()
+                            ));
+                            // IP kosong? pilih otomatis HP Android pertama yang online
+                            if self.cfg.ip.trim().is_empty() {
+                                if let Some(p) = list.iter().find(|p| p.online && p.is_android()) {
+                                    self.cfg.ip = p.ip.clone();
+                                }
+                            }
+                            self.peers = list;
+                            self.peers_err = None;
+                        }
+                        Err(e) => {
+                            self.logs.push(format!("Tailscale scan gagal: {e}"));
+                            self.peers_err = Some("Tailscale tidak terbaca".into());
+                        }
+                    }
+                }
             }
+        }
+
+        if !self.scanned_once {
+            self.scanned_once = true;
+            self.scan_peers(ctx);
         }
 
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -594,6 +797,10 @@ impl eframe::App for App {
                     .num_columns(2)
                     .spacing([10.0, 6.0])
                     .show(ui, |ui| {
+                        ui.label("Perangkat");
+                        ui.vertical(|ui| self.peer_ui(ui, ctx));
+                        ui.end_row();
+
                         ui.label("IP Tailscale HP");
                         ui.add(egui::TextEdit::singleline(&mut self.cfg.ip).hint_text("100.x.y.z"));
                         ui.end_row();

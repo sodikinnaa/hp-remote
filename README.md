@@ -24,6 +24,7 @@ scrcpy bisa nampilin layar Android lewat jaringan, tapi ADB-nya harus bisa diaks
 
 HP Remote ngerapihin semua langkahnya jadi satu jendela:
 
+- **Pilih HP dari dropdown**: daftar perangkat diambil otomatis dari Tailscale (`tailscale status`), lengkap dengan status online. Nggak perlu ngetik IP.
 - **Sambung & buka layar**: cek HP terjangkau lewat Tailscale, `adb connect`, lalu jalankan scrcpy.
 - **Buka port via USB**: kalau port ADB di HP tertutup (habis restart / USB debugging baru dinyalakan), tinggal colok kabel sebentar. App otomatis jalankan `adb tcpip`, nyambung lewat Tailscale, dan kasih tahu kapan kabel boleh dicabut.
 - **Auto-reconnect** kalau koneksi putus di tengah jalan.
@@ -65,7 +66,7 @@ sudo apt install ./hp-remote_*_amd64.deb
 
 ## Cara pakai
 
-1. Buka HP Remote, isi **IP Tailscale HP** dan **Port ADB** (default `5555`), pilih **Kualitas**.
+1. Buka HP Remote, pilih HP di dropdown **Perangkat** (HP Android yang online dipilih otomatis; klik **Scan** untuk memindai ulang, centang **Semua OS** untuk menampilkan perangkat non-Android). Kalau Tailscale CLI tidak tersedia, isi **IP Tailscale HP** manual. Cek **Port ADB** (default `5555`) dan pilih **Kualitas**.
 2. Klik **Sambung & buka layar**.
 3. Kalau muncul *"Port ADB di HP tertutup"*:
    - klik **Buka port via USB**,
