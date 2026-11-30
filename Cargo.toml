@@ -12,6 +12,9 @@ categories = ["gui"]
 [dependencies]
 eframe = "0.29"
 
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
 [profile.release]
 opt-level = 3
 lto = true
@@ -33,5 +36,12 @@ assets = [
     ["target/release/hp-remote", "usr/bin/", "755"],
     ["assets/hp-remote.desktop", "usr/share/applications/", "644"],
     ["assets/hp-remote.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["assets/icons/hp-remote-16.png", "usr/share/icons/hicolor/16x16/apps/hp-remote.png", "644"],
+    ["assets/icons/hp-remote-32.png", "usr/share/icons/hicolor/32x32/apps/hp-remote.png", "644"],
+    ["assets/icons/hp-remote-48.png", "usr/share/icons/hicolor/48x48/apps/hp-remote.png", "644"],
+    ["assets/icons/hp-remote-64.png", "usr/share/icons/hicolor/64x64/apps/hp-remote.png", "644"],
+    ["assets/icons/hp-remote-128.png", "usr/share/icons/hicolor/128x128/apps/hp-remote.png", "644"],
+    ["assets/icons/hp-remote-256.png", "usr/share/icons/hicolor/256x256/apps/hp-remote.png", "644"],
+    ["assets/icons/hp-remote-512.png", "usr/share/icons/hicolor/512x512/apps/hp-remote.png", "644"],
     ["README.md", "usr/share/doc/hp-remote/README.md", "644"],
 ]

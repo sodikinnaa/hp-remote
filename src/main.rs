@@ -682,11 +682,18 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([460.0, 540.0])
+        .with_min_inner_size([380.0, 400.0])
+        .with_title("HP Remote")
+        .with_app_id("hp-remote"); // cocok dengan hp-remote.desktop (Wayland)
+    if let Ok(icon) =
+        eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/hp-remote-256.png"))
+    {
+        viewport = viewport.with_icon(icon);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([460.0, 540.0])
-            .with_min_inner_size([380.0, 400.0])
-            .with_title("HP Remote"),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(

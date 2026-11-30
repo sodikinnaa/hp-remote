@@ -1,9 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="#1f6feb"/>
-  <rect x="40" y="22" width="48" height="84" rx="8" fill="#ffffff"/>
-  <rect x="45" y="30" width="38" height="62" rx="3" fill="#0d1117"/>
-  <circle cx="64" cy="99" r="3.5" fill="#1f6feb"/>
-  <path d="M28 46a40 40 0 0 0 0 36" stroke="#ffffff" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <path d="M100 46a40 40 0 0 1 0 36" stroke="#ffffff" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <path d="M58 52l14 9-14 9z" fill="#3fb950"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".18"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#020617" flood-opacity=".35"/>
+    </filter>
+  </defs>
+
+  <!-- background tile -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#shine)"/>
+
+  <!-- signal arcs (remote link) -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="22">
+    <path d="M352 124 A52 52 0 0 1 404 176" opacity=".95"/>
+    <path d="M352 76 A100 100 0 0 1 452 176" opacity=".6"/>
+  </g>
+  <circle cx="352" cy="176" r="15" fill="#ffffff"/>
+
+  <!-- phone -->
+  <g filter="url(#shadow)">
+    <rect x="132" y="96" width="184" height="328" rx="38" fill="#f8fafc"/>
+  </g>
+  <rect x="148" y="124" width="152" height="258" rx="16" fill="url(#screen)"/>
+  <rect x="200" y="106" width="48" height="9" rx="4.5" fill="#cbd5e1"/>
+  <rect x="196" y="397" width="56" height="9" rx="4.5" fill="#cbd5e1"/>
+
+  <!-- mirrored screen: play -->
+  <path d="M200 206 L262 246 L200 286 Z" fill="#22c55e" stroke="#22c55e" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- cursor (remote control) -->
+  <g transform="translate(268 286) rotate(-8)">
+    <path d="M0 0 L0 92 L24 71 L40 106 L58 98 L42 64 L74 64 Z"
+          fill="#ffffff" stroke="#0f172a" stroke-width="9" stroke-linejoin="round"/>
+  </g>
 </svg>
